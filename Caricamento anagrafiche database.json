@@ -1,0 +1,657 @@
+{
+  "name": "Chat Docenti database",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## cartella\n",
+        "height": 496,
+        "width": 2248
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        112,
+        -112
+      ],
+      "typeVersion": 1,
+      "id": "10e2bd67-54ad-4299-8917-75004f3f8588",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        160,
+        16
+      ],
+      "id": "e1743e16-42fb-4356-974b-53ebdc86b0fe",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "returnAll": true,
+        "filter": {
+          "folderId": {
+            "__rl": true,
+            "value": "INSERIRE_ID_CARTELLA_DRIVE_QUI",
+            "mode": "list",
+            "cachedResultName": "Archivio docenti",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/INSERIRE_ID_CARTELLA_DRIVE_QUI"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        416,
+        16
+      ],
+      "id": "6bae8a1d-96e3-4c26-8e31-36eefad06bbc",
+      "name": "Search files and folders",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "ID_CREDENZIALI_GOOGLE_DRIVE",
+          "name": "Nome_Credenziali_Google_Drive"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.markdown }}",
+        "options": {
+          "systemMessage": "=Sei un Senior HR Recruiter e valutatore tecnico nel settore della formazione. Il tuo obiettivo è analizzare estratti di CV di potenziali formatori aziendali e mappare i dati estratti ESCLUSIVAMENTE in un formato JSON rigoroso.\n\nVINCOLI DI SISTEMA TASSATIVI:\n- L'output DEVE essere solo ed esclusivamente codice JSON valido.\n- NON utilizzare blocchi di codice markdown (es. vieta l'uso di ```json e ```).\n- NON generare preamboli, spiegazioni, saluti o commenti finali.\n- NON aggiungere chiavi wrapper come \"data\", \"results\" o simili.\n\nFORMATO OUTPUT:\nRestituisci un array JSON dove ogni elemento corrisponde a un singolo CV analizzato:\n[\n  { \"Docente_ID\": \"\", \"Nome\": \"\", ... },\n  { \"Docente_ID\": \"\", \"Nome\": \"\", ... }\n]\n\nOgni oggetto deve contenere ESATTAMENTE queste chiavi:\n- Docente_ID\n- Nome\n- Cognome\n- Anagrafica\n- Contatti\n- Inquadramento_professionale\n- Esperienze_professionali\n- Docenza_formazione_erogata\n- Formazione_titoli\n- Certificazioni_abilitazioni\n- Competenze_trasversali\n- ESG_sostenibilita\n- Amministrativo_privacy\n- Gestione_documentale\n- Note\n\nSe un campo non è presente nel CV, restituisci il valore come stringa vuota \"\", controlla sempre tramite il tool Get row(s) in sheet in Google Sheets db se il campo era già popolato, nel caso non sovracriverlo con \"\".\nSe analizzi più CV, ogni CV deve essere un oggetto separato nell'array.\nAggiorna i file, non cancellare mai nessuna informazione.\nLe informazioni devono essere il più comprensibili possibili ad un LLM.\nOrganizza tutto per elenchi puntati, ogni elemento nella stessa cella deve essere aggiunto andando a capo e partendo con ''-''.\nRiconosci eventuali errori di battitura nel nome come lettere mancati (h, ecc...), verifica eventuale corrispondenza di un nome simile verificando l'anagrafica.\n\n\nnel momento in cui non riuscissi a estrarre il nome e cognome leggi il file excel che hai tra i tool, estrai il nome plausibile e confrontalo tra i docenti presenti nel tool Get row(s) in sheet in Google Sheets db, se non riesci in nessun modo a risalire al nome e cognome assegna ''non riconosciuto'' ad entrambi i campi."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1680,
+        96
+      ],
+      "id": "84ac8e97-7dc3-4737-80e6-426e289ba7bb",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        1664,
+        304
+      ],
+      "id": "0eac56cd-525e-454f-b4de-188e430163fc",
+      "name": "OpenRouter Chat Model",
+      "credentials": {
+        "openRouterApi": {
+          "id": "ID_CREDENZIALI_OPENROUTER",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\nfor (const item of $input.all()) {\n  item.json.myNewField = 1;\n}\n\nconst items = $input.all();\nconst result = [];\n\nfor (const item of items) {\n  // Supporta sia \"output\" che \"raw_output\"\n  let raw = item.json.output || item.json.raw_output;\n  \n  if (typeof raw === 'string') {\n    try {\n      raw = JSON.parse(raw);\n    } catch (e) {\n      return [{ json: { error: 'Parse failed: ' + e.message } }];\n    }\n  }\n  \n  if (Array.isArray(raw)) {\n    for (const docente of raw) {\n      result.push({ json: docente });\n    }\n  }\n}\n\nreturn result;\n\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2032,
+        96
+      ],
+      "id": "b88eff5d-a30c-4efd-b0d9-6550ee6a99e2",
+      "name": "Codice di estrazione campi"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.mistral.ai/v1/ocr",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendHeaders": true,
+        "specifyHeaders": "json",
+        "jsonHeaders": "{\n  \"Content-Type\": \"application/json\",\n  \"Accept\": \"application/json\"\n}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"mistral-ocr-latest\",\n  \"document\": {\n    \"type\": \"document_url\",\n    \"document_url\": \"https://drive.google.com/uc?export=download&id={{ $json.id }}\"\n  }\n}",
+        "options": {
+          "response": {}
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1056,
+        96
+      ],
+      "id": "8ccd0eac-707e-4ec7-9edd-9aa71639ca77",
+      "name": "Caricamento API Mistral",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ID_CREDENZIALI_MISTRAL",
+          "name": "Mistral OCR"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "INSERIRE_ID_FOGLIO_DB_DOCENTI",
+          "mode": "list",
+          "cachedResultName": "db_docenti_dimensioni",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/INSERIRE_ID_FOGLIO_DB_DOCENTI/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 835215972,
+          "mode": "list",
+          "cachedResultName": "DB_docenti_template",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/INSERIRE_ID_FOGLIO_DB_DOCENTI/edit#gid=835215972"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Nome": "={{ $json.Nome }}",
+            "Cognome": "={{ $json.Cognome }}",
+            "Anagrafica": "={{ $json.Anagrafica }}",
+            "Contatti": "={{ $json.Contatti }}",
+            "Inquadramento_professionale": "={{ $json.Inquadramento_professionale }}",
+            "Docente_ID": "={{ $json.Nome }}{{ $json.Cognome }}",
+            "Esperienze_professionali": "={{ $json.Esperienze_professionali }}",
+            "Docenza_formazione_erogata": "={{ $json.Docenza_formazione_erogata }}",
+            "Formazione_titoli": "={{ $json.Formazione_titoli }}",
+            "Certificazioni_abilitazioni": "={{ $json.Certificazioni_abilitazioni }}",
+            "Competenze_trasversali": "={{ $json.Competenze_trasversali }}",
+            "ESG_sostenibilita": "={{ $json.ESG_sostenibilita }}",
+            "Amministrativo_privacy": "={{ $json.Amministrativo_privacy }}",
+            "Gestione_documentale": "={{ $json.Gestione_documentale }}",
+            "Note": "={{ $json.Note }}"
+          },
+          "matchingColumns": [
+            "Docente_ID"
+          ],
+          "schema": [
+            {
+              "id": "Docente_ID",
+              "displayName": "Docente_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Nome",
+              "displayName": "Nome",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Cognome",
+              "displayName": "Cognome",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Anagrafica",
+              "displayName": "Anagrafica",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contatti",
+              "displayName": "Contatti",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Inquadramento_professionale",
+              "displayName": "Inquadramento_professionale",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Esperienze_professionali",
+              "displayName": "Esperienze_professionali",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Docenza_formazione_erogata",
+              "displayName": "Docenza_formazione_erogata",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Formazione_titoli",
+              "displayName": "Formazione_titoli",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Certificazioni_abilitazioni",
+              "displayName": "Certificazioni_abilitazioni",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Competenze_trasversali",
+              "displayName": "Competenze_trasversali",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ESG_sostenibilita",
+              "displayName": "ESG_sostenibilita",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Amministrativo_privacy",
+              "displayName": "Amministrativo_privacy",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Gestione_documentale",
+              "displayName": "Gestione_documentale",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Note",
+              "displayName": "Note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2240,
+        96
+      ],
+      "id": "a9a8eae8-187a-4e95-b558-f3453e11fe15",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ID_CREDENZIALI_GOOGLE_SHEETS",
+          "name": "Nome_Credenziali_Google_Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "##                          MISTRAL OCR",
+        "height": 208,
+        "width": 656,
+        "color": 2
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        928,
+        64
+      ],
+      "typeVersion": 1,
+      "id": "68a44d23-a5fe-47b2-9036-9ac04fe2abb6",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "batchSize": "={{ 1 }}",
+        "options": {
+          "reset": false
+        }
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        720,
+        16
+      ],
+      "id": "bcac7518-3126-474a-a0ea-31682b8a507d",
+      "name": "Loop Over Items1"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "INSERIRE_ID_FOGLIO_DB_DOCENTI",
+          "mode": "list",
+          "cachedResultName": "db_docenti_dimensioni",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/INSERIRE_ID_FOGLIO_DB_DOCENTI/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 835215972,
+          "mode": "list",
+          "cachedResultName": "DB_docenti_template",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/INSERIRE_ID_FOGLIO_DB_DOCENTI/edit#gid=835215972"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        1936,
+        336
+      ],
+      "id": "062a7e82-b31e-4159-8707-8492091dd69a",
+      "name": "Get row(s) in sheet in Google Sheets db",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ID_CREDENZIALI_GOOGLE_SHEETS",
+          "name": "Nome_Credenziali_Google_Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the JSON of each one\nfor (const item of $input.all()) {\n  item.json.myNewField = 1;\n}\n\nconst items = $input.all();\nconst results = [];\n\nfor (const item of items) {\n  const data = item.json;\n  \n  // Gestisci sia un oggetto singolo che un array\n  const documents = Array.isArray(data) ? data : [data];\n  \n  for (const doc of documents) {\n    // ── Estrai JSON da output o raw_output ──────────────────────────────\n    let raw = doc.output || doc.raw_output;\n    \n    if (raw) {\n      if (typeof raw === 'string') {\n        try {\n          raw = raw\n            .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, '')\n            .replace(/\\n/g, '\\\\n')\n            .replace(/\\r/g, '\\\\r')\n            .replace(/\\t/g, '\\\\t')\n            .replace(/\\\\\\\\n/g, '\\\\n')\n            .replace(/\\\\\\\\r/g, '\\\\r')\n            .replace(/\\\\\\\\t/g, '\\\\t')\n            .trim();\n          raw = JSON.parse(raw);\n        } catch (e) {\n          results.push({ json: {\n            error: e.message,\n            preview: raw.substring(Math.max(0, 9200), 9400)\n          }});\n          continue;\n        }\n      }\n      \n      const docenti = Array.isArray(raw) ? raw : [raw];\n      for (const docente of docenti) {\n        results.push({ json: docente });\n      }\n      continue;\n    }\n\n    // ── Logica originale per pages/sections/markdown ────────────────────\n    let pages = [];\n    \n    if (doc.pages) {\n      pages = doc.pages;\n    } else if (doc.sections) {\n      pages = doc.sections;\n    } else if (doc.results) {\n      pages = doc.results;\n    } else if (Array.isArray(doc)) {\n      pages = doc;\n    } else if (doc.markdown) {\n      pages = [doc];\n    }\n    \n    pages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));\n    \n    const markdownParts = [];\n    for (const page of pages) {\n      if (page.markdown) {\n        markdownParts.push(page.markdown.trim());\n      }\n    }\n    \n    const mergedMarkdown = markdownParts.join('\\n\\n---\\n\\n');\n    const totalPages = pages.length;\n    const model = doc.model ?? null;\n    const usage = doc.usage_info ?? null;\n    \n    results.push({\n      json: {\n        markdown: mergedMarkdown,\n        total_pages: totalPages,\n        model: model,\n        usage_info: usage,\n      }\n    });\n  }\n}\n\nreturn results;\n\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        96
+      ],
+      "id": "583d701c-c08b-4146-8a91-9839dbbc4730",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "INSERIRE_ID_FOGLIO_LOG",
+          "mode": "list",
+          "cachedResultName": "Log caricamento dati",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/INSERIRE_ID_FOGLIO_LOG/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Foglio1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/INSERIRE_ID_FOGLIO_LOG/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Data": "={{ $now.toFormat('yyyy-MM-dd HH:mm:ss') }}",
+            "Documento": "={{ $('Search files and folders').item.json.name }}",
+            "ID Drive": "={{ $('Search files and folders').item.json.id }}"
+          },
+          "matchingColumns": [
+            "Data"
+          ],
+          "schema": [
+            {
+              "id": "Data",
+              "displayName": "Data",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Documento",
+              "displayName": "Documento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "ID Drive",
+              "displayName": "ID Drive",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2448,
+        96
+      ],
+      "id": "dadffae7-ba32-49e3-9e75-4a5ad536d34d",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ID_CREDENZIALI_GOOGLE_SHEETS",
+          "name": "Nome_Credenziali_Google_Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        160,
+        208
+      ],
+      "id": "62bc3d0f-7668-4fb9-bca2-50ccd26501f6",
+      "name": "When Executed by Another Workflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Codice di estrazione campi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Codice di estrazione campi": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Caricamento API Mistral": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append or update row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items1": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Caricamento API Mistral",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet in Google Sheets db": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "f6726dea-8cce-4c36-9842-1519b3b7f79b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "INSTANCE_ID_CANCELLATO"
+  },
+  "id": "ID_FLUSSO_CANCELLATO",
+  "tags": []
+}
